@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>2I班，外出时间与通知</title>
+<style>
+  body { margin: 0; display: flex; height: 100vh; font-family: "Microsoft YaHei", sans-serif; }
+  .panel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 24px 32px; transition: 0.4s; box-sizing: border-box; }
+  #left-panel { background: #add8e6; }
+  #right-panel { background: #ffcccb; }
+  #left-panel.active { background: #00008b; }
+  #right-panel.active { background: #8b0000; }
+
+  .timer-frame { background: rgba(255,255,255,0.92); border: 4px solid rgba(0,0,0,0.15); border-radius: 22px; padding: 12px 38px 14px; text-align: center; min-width: 240px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); transition: 0.4s; }
+  .panel.active .timer-frame { background: rgba(15,23,42,0.85); border-color: rgba(255,255,255,0.45); color: #fff; }
+  .panel.alert .timer-frame { background: #b71c1c; border-color: #ffeb3b; color: #ffeb3b; animation: pulse 1s infinite; }
+  .timer-label { font-size: 18px; font-weight: bold; letter-spacing: 3px; opacity: 0.75; }
+  .timer-value { font-size: 58px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 4px; }
+  @keyframes pulse { 50% { transform: scale(1.05); } }
+
+  .center-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 92%; }
+  svg { width: 175px; height: 175px; transition: 0.3s; }
+  #left-svg { fill: #1a2a4a; }
+  #right-svg { fill: #4a1a1a; }
+  .panel.active svg { fill: #fff !important; transform: scale(1.06); }
+
+  .status-display { font-size: 36px; font-weight: 900; padding: 20px 30px; border-radius: 22px; background: rgba(255,255,255,0.85); color: #1e293b; text-align: center; line-height: 1.3; width: 92%; max-width: 520px; box-shadow: 0 8px 20px rgba(0,0,0,0.12); transition: 0.3s; }
+  .panel.active .status-display { background: #ffeb3b; color: #111; font-size: 40px; transform: scale(1.03); box-shadow: 0 12px 28px rgba(0,0,0,0.3); }
+
+  .controls { display: flex; align-items: center; gap: 10px; width: 96%; max-width: 580px; }
+  .select-group { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  select, button { font-weight: bold; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.18); cursor: pointer; font-family: inherit; }
+  select { width: 100%; padding: 10px 12px; font-size: 18px; text-align: center; background: #fff; color: #1e293b; }
+  select:disabled { background: #e9ecef; color: #333; cursor: not-allowed; }
+  .action-btn { padding: 0 24px; height: 92px; font-size: 22px; background: #fff; color: #1e293b; white-space: nowrap; transition: 0.2s; }
+  .panel.active .action-btn { background: #ffeb3b; color: #111; }
+  .action-btn:active { transform: scale(0.95); }
+
+  #log-btn { position: fixed; bottom: 10px; right: 12px; width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; opacity: 0.45; transition: 0.2s; z-index: 100; }
+  #log-btn:hover { opacity: 1; transform: scale(1.15); }
+
+  #log-modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
+  #log-modal.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 82vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-header h2 { margin: 0; font-size: 22px; color: #1e293b; }
+  .modal-actions { display: flex; gap: 8px; }
+  .modal-actions button { padding: 8px 14px; font-size: 14px; border-radius: 8px; box-shadow: none; }
+  .btn-export { background: #2563eb; color: #fff; }
+  .btn-clear { background: #fee2e2; color: #b91c1c; }
+  .btn-close { background: #e2e8f0; color: #334155; }
+  .table-wrap { overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
+  th { background: #f1f5f9; color: #334155; padding: 10px; position: sticky; top: 0; }
+  td { padding: 10px; border-top: 1px solid #e2e8f0; color: #1e293b; }
+  .overtime-tag { color: #dc2626; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<button id="log-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
+
+<div id="log-modal" onclick="if(event.target===this) closeLogModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="log-title">📋 今日外出记录</h2>
+      <div class="modal-actions">
+        <button type="button" class="btn-export" onclick="exportCSV()">📥 导出表格 (CSV)</button>
+        <button type="button" class="btn-clear" onclick="clearLogs()">🗑️ 清空</button>
+        <button type="button" class="btn-close" onclick="closeLogModal()">✖ 关闭</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>姓名</th><th>外出事项</th><th>外出时间</th><th>回来时间</th><th>用时</th></tr></thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// === 1. SETTINGS (Edit names, tasks, and alert seconds here) ===
+var ALERT_SEC = 300; // 300s = 5 minutes
+var boys  = ["黄小明", "男同学2", "男同学3", "男同学4", "男同学5", "男同学6", "男同学7", "男同学8", "男同学9", "男同学10", "男同学11", "男同学12", "男同学13", "男同学14", "男同学15", "男同学16", "男同学17", "男同学18", "男同学19", "男同学20"];
+var girls = ["许小美", "女同学2", "女同学3", "女同学4", "女同学5", "女同学6", "女同学7", "女同学8", "女同学9", "女同学10", "女同学11", "女同学12", "女同学13", "女同学14", "女同学15", "女同学16", "女同学17", "女同学18", "女同学19", "女同学20"];
+
+var tasks = [
+  { id: "toilet", label: "🚽 上厕所", activeText: "正在上厕所" },
+  { id: "books",  label: "📚 帮老师拿书本", activeText: "正在拿书本" },
+  { id: "office", label: "🏫 去办公室 / 找老师", activeText: "正在去办公室" },
+  { id: "clinic", label: "🏥 去医务室 / 喝水", activeText: "正在去医务室" },
+  { id: "other",  label: "🏃 其他事务", activeText: "正在处理事务" }
+];
+
+var icons = {
+  left:   '<circle cx="50" cy="17" r="9.5"/><path d="M35 31C31.5 31 29 33.5 29 37V58C29 60.5 31 62 33 62S37 60.5 37 58V40H39V87C39 90 41.2 92 44 92S49 90 49 87V61H51V87C51 90 53.2 92 56 92S61 90 61 87V40H63V58C63 60.5 65 62 67 62S71 60.5 71 58V37C71 33.5 68.5 31 65 31Z"/>',
+  right:  '<circle cx="50" cy="17" r="9.5"/><path d="M40 31C36.5 31 34 33.5 33 37L26 57C25.2 59.3 26.8 61.5 29 61.5 31 61.5 32.5 60.2 33.2 58.2L39 41H41L32 68H41V87C41 90 43 92 45.5 92S50 90 50 87V68H51V87C51 90 53 92 55.5 92S60 90 60 87V68H69L60 41H62L67.8 58.2C68.5 60.2 70 61.5 72 61.5 74.2 61.5 75.8 59.3 75 57L68 37C67 33.5 64.5 31 61 31Z"/>',
+  books:  '<path d="M22 25C22 21 25 18 29 18H74V72H29C26.5 72 24.5 73.5 24.5 76S26.5 80 29 80H74V86H29C23 86 18 81 18 75V25H22ZM32 28V62H66V28H32ZM38 36H60V42H38V36ZM38 48H54V54H38V48Z"/>',
+  office: '<path d="M50 14L14 36H22V84H42V60H58V84H78V36H86L50 14ZM36 44H46V54H36V44ZM54 44H64V54H54V44Z"/>',
+  clinic: '<path d="M40 16H60V40H84V60H60V84H40V60H16V40H40V16Z"/>',
+  other:  '<circle cx="62" cy="18" r="8.5"/><path d="M45 32L32 45L38 51L47 42L53 48L36 68L22 68V76H41L56 59L64 67L56 86L64 90L75 64L62 51L69 43L79 52L85 46L68 30C63 26 51 26 45 32Z"/>'
+};
+
+// === 2. BUILD PANELS & HELPERS ===
+var $ = function(id) { return document.getElementById(id); };
+var pad = function(n) { return String(n).padStart(2, "0"); };
+var state = { left: {}, right: {} }, audioCtx = null;
+
+["left", "right"].forEach(function(side) {
+  var isL = side === "left", list = isL ? boys : girls;
+  document.body.insertAdjacentHTML("beforeend",
+    '<div id="' + side + '-panel" class="panel">' +
+      '<div class="timer-frame"><div class="timer-label">分钟：秒数</div><div id="' + side + '-time" class="timer-value">00:00</div></div>' +
+      '<div class="center-stage"><svg id="' + side + '-svg" viewBox="0 0 100 100">' + icons[side] + '</svg>' +
+      '<div id="' + side + '-badge" class="status-display">' + (isL ? "🚹" : "🚺") + ' ：目前无人外出</div></div>' +
+      '<div class="controls"><div class="select-group">' +
+        '<select id="' + side + '-select"><option value="">-- 选择' + (isL ? "男" : "女") + '同学 --</option>' +
+        list.map(function(n, i) { return '<option value="' + n + '">' + (i + 1) + '. ' + n + '</option>'; }).join("") + '</select>' +
+        '<select id="' + side + '-task">' +
+        tasks.map(function(t) { return '<option value="' + t.id + '">' + t.label + '</option>'; }).join("") + '</select>' +
+      '</div><button id="' + side + '-btn" class="action-btn" type="button" onclick="toggle(\'' + side + '\')">✅ 确认</button></div>' +
+    '</div>'
+  );
+});
+
+// === 3. DAILY LOGS ===
+function todayKey() { var d = new Date(); return "2I_log_" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function getLogs() { try { return JSON.parse(localStorage.getItem(todayKey()) || "[]"); } catch (e) { return []; } }
+
+function openLogModal() {
+  var logs = getLogs();
+  $("log-title").textContent = "📋 今日外出记录（共 " + logs.length + " 次）";
+  $("log-tbody").innerHTML = logs.length
+    ? logs.map(function(r, i) {
+        var over = r.sec >= ALERT_SEC;
+        return '<tr><td>' + (i + 1) + '</td><td><strong>' + r.name + '</strong></td><td>' + r.task + '</td><td>' + r.out + '</td><td>' + r.in + '</td><td class="' + (over ? 'overtime-tag' : '') + '">' + r.dur + (over ? ' ⚠️' : '') + '</td></tr>';
+      }).join("")
+    : '<tr><td colspan="6" style="padding:24px; color:#64748b;">今天暂无外出记录</td></tr>';
+  $("log-modal").classList.add("open");
+}
+function closeLogModal() { $("log-modal").classList.remove("open"); }
+function clearLogs() { if (confirm("确定要清空今天的所有外出记录吗？")) { localStorage.removeItem(todayKey()); openLogModal(); } }
+function exportCSV() {
+  var logs = getLogs();
+  if (!logs.length) return alert("今天暂无记录可导出！");
+  var csv = "\uFEFF序号,姓名,外出事项,外出时间,回来时间,用时\n" + logs.map(function(r, i) { return [i + 1, r.name, r.task, r.out, r.in, r.dur].join(","); }).join("\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.download = todayKey() + ".csv";
+  a.click();
+}
+
+// === 4. TIMER & TOGGLE ===
+function fmtClock(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+function fmtDur(s)   { return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.25;
+    o.connect(g); g.connect(audioCtx.destination); o.start();
+    setTimeout(function() { o.stop(); }, 250);
+  } catch (e) {}
+}
+
+function tick(side) {
+  var s = state[side];
+  if (!s.on) return;
+  s.sec = Math.floor((Date.now() - s.start) / 1000);
+  $(side + "-time").textContent = fmtDur(s.sec);
+  var min = Math.floor(s.sec / 60);
+  if (s.sec >= ALERT_SEC && min > s.lastBeep) {
+    s.lastBeep = min;
+    beep();
+    $(side + "-panel").classList.add("alert");
+  }
+}
+document.addEventListener("visibilitychange", function() { if (!document.hidden) { tick("left"); tick("right"); } });
+
+function toggle(side) {
+  var s = state[side], panel = $(side + "-panel"), sel = $(side + "-select"), taskSel = $(side + "-task");
+  if (!s.on) {
+    if (!sel.value) return alert(side === "left" ? "请先选择男同学姓名！" : "请先选择女同学姓名！");
+    var t = tasks.find(function(x) { return x.id === taskSel.value; }) || tasks[0];
+    Object.assign(s, { on: true, sec: 0, start: Date.now(), lastBeep: 0, name: sel.value, task: t.label.replace(/^[^\u4e00-\u9fa5]+/, "").trim(), out: fmtClock(new Date()) });
+    sel.disabled = taskSel.disabled = true;
+    panel.classList.add("active");
+    $(side + "-svg").innerHTML = icons[t.id] || icons[side];
+    $(side + "-badge").textContent = s.name + "：" + t.activeText;
+    $(side + "-btn").textContent = "🔙 回来";
+    s.timer = setInterval(function() { tick(side); }, 250);
+  } else {
+    tick(side);
+    var logs = getLogs();
+    logs.push({ name: s.name, task: s.task, out: s.out, in: fmtClock(new Date()), dur: fmtDur(s.sec), sec: s.sec });
+    try { localStorage.setItem(todayKey(), JSON.stringify(logs)); } catch (e) {}
+    clearInterval(s.timer);
+    s.on = false;
+    sel.disabled = taskSel.disabled = false;
+    sel.value = ""; taskSel.value = "toilet";
+    panel.classList.remove("active", "alert");
+    $(side + "-svg").innerHTML = icons[side];
+    $(side + "-badge").textContent = (side === "left" ? "🚹" : "🚺") + " ：目前无人外出";
+    $(side + "-time").textContent = "00:00";
+    $(side + "-btn").textContent = "✅ 确认";
+  }
+}
+</script>
+</body>
+</html>
+
