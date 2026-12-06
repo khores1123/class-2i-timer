@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>2I班，外出时间与通知</title>
+<script src="https://jsdelivr.net"></script>
 <style>
   body { margin: 0; display: flex; height: 100vh; font-family: "Microsoft YaHei", sans-serif; }
   .panel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 24px 32px; transition: 0.4s; box-sizing: border-box; }
@@ -39,6 +40,17 @@
   #log-btn { position: fixed; bottom: 10px; right: 12px; width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; opacity: 0.45; transition: 0.2s; z-index: 100; }
   #log-btn:hover { opacity: 1; transform: scale(1.15); }
 
+  #user-bar { position: fixed; bottom: 10px; left: 12px; display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.88); padding: 4px 10px; border-radius: 8px; font-size: 12px; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.12); z-index: 100; }
+  #user-bar button { padding: 3px 8px; font-size: 12px; border-radius: 6px; background: #fee2e2; color: #b91c1c; box-shadow: none; }
+
+  #auth-gate { position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); z-index: 9999; display: flex; align-items: center; justify-content: center; }
+  .auth-card { background: #fff; border-radius: 24px; padding: 36px 32px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.4); }
+  .auth-card h1 { margin: 0 0 8px; font-size: 24px; color: #0f172a; }
+  .auth-card p { margin: 0 0 24px; font-size: 14px; color: #64748b; }
+  .google-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; font-size: 16px; background: #fff; color: #1e293b; border: 2px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: 0.2s; }
+  .google-btn:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); }
+  #auth-msg { margin-top: 14px; font-size: 13px; color: #dc2626; min-height: 18px; }
+
   #log-modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
   #log-modal.open { display: flex; }
   .modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 82vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
@@ -57,6 +69,23 @@
 </style>
 </head>
 <body>
+
+<div id="auth-gate">
+  <div class="auth-card">
+    <h1>🏫 2I班，外出时间与通知</h1>
+    <p id="auth-sub">正在检查登录状态...</p>
+    <button id="google-login-btn" class="google-btn" type="button" style="display:none;" onclick="signInWithGoogle()">
+      <img src="https://gstatic.com" width="20" height="20" alt="Google">
+      <span>使用 Google 账号登录</span>
+    </button>
+    <div id="auth-msg"></div>
+  </div>
+</div>
+
+<div id="user-bar">
+  <span id="user-email"></span>
+  <button type="button" onclick="signOut()">退出</button>
+</div>
 
 <button id="log-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
 
@@ -78,8 +107,48 @@
     </div>
   </div>
 </div>
-
 <script>
+// === 0. SUPABASE AUTH ===
+var SUPABASE_URL = "https://supabase.co";
+var SUPABASE_KEY = "sb_publishable_TWERboDcOYKUcNWffMMKIg_-kqcUp_A";
+var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function showApp(user) {
+  document.getElementById("auth-gate").style.display = "none";
+  document.getElementById("user-bar").style.display = "flex";
+  document.getElementById("user-email").textContent = user.email || "已登录";
+}
+
+function showLogin(msg) {
+  document.getElementById("auth-gate").style.display = "flex";
+  document.getElementById("user-bar").style.display = "none";
+  document.getElementById("auth-sub").textContent = "请先登录后使用班级外出记录系统";
+  document.getElementById("google-login-btn").style.display = "flex";
+  if (msg) document.getElementById("auth-msg").textContent = msg;
+}
+
+async function signInWithGoogle() {
+  document.getElementById("auth-msg").textContent = "正在跳转到 Google 登录...";
+  var res = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin }
+  });
+  if (res.error) showLogin("登录失败：" + res.error.message);
+}
+
+async function signOut() {
+  await sb.auth.signOut();
+  showLogin("");
+}
+
+sb.auth.onAuthStateChange(function(event, session) {
+  if (session && session.user) {
+    showApp(session.user);
+  } else {
+    showLogin("");
+  }
+});
+
 // === 1. SETTINGS (Edit names, tasks, and alert seconds here) ===
 var ALERT_SEC = 300; // 300s = 5 minutes
 var boys  = ["黄小明", "男同学2", "男同学3", "男同学4", "男同学5", "男同学6", "男同学7", "男同学8", "男同学9", "男同学10", "男同学11", "男同学12", "男同学13", "男同学14", "男同学15", "男同学16", "男同学17", "男同学18", "男同学19", "男同学20"];
@@ -210,4 +279,3 @@ function toggle(side) {
 </script>
 </body>
 </html>
-
