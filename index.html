@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>2I班，外出时间与通知</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://jsdelivr.net"></script>
 <style>
   body { margin: 0; display: flex; height: 100vh; font-family: "Microsoft YaHei", sans-serif; }
   .panel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 24px 32px; transition: 0.4s; box-sizing: border-box; }
@@ -37,8 +37,14 @@
   .panel.active .action-btn { background: #ffeb3b; color: #111; }
   .action-btn:active { transform: scale(0.95); }
 
-  #log-btn { position: fixed; bottom: 10px; right: 12px; width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; opacity: 0.45; transition: 0.2s; z-index: 100; }
+  #corner-tools { position: fixed; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 10px; z-index: 100; }
+  #log-btn { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; line-height: 26px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); opacity: 0.45; transition: opacity 0.2s, transform 0.2s; }
   #log-btn:hover { opacity: 1; transform: scale(1.15); }
+
+  #usb-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #ef4444; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); opacity: 0.45; transition: opacity 0.2s, transform 0.2s, background-color 0.3s; }
+  #usb-dot:hover { opacity: 1; transform: scale(1.35); }
+  #usb-dot.connected { background: #22c55e; opacity: 0.35; }
+  #usb-dot.connected:hover { opacity: 1; }
 
   #user-bar { position: fixed; bottom: 10px; left: 12px; display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.88); padding: 4px 10px; border-radius: 8px; font-size: 12px; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.12); z-index: 100; }
   #user-bar button { padding: 3px 8px; font-size: 12px; border-radius: 6px; background: #fee2e2; color: #b91c1c; box-shadow: none; }
@@ -87,7 +93,10 @@
   <button type="button" onclick="signOut()">退出</button>
 </div>
 
-<button id="log-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
+<div id="corner-tools">
+  <button id="log-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
+  <button id="usb-dot" type="button" title="USB灯控器：未连接（点击连接）" onclick="toggleUSBConnection()"></button>
+</div>
 
 <div id="log-modal" onclick="if(event.target===this) closeLogModal()">
   <div class="modal-card">
@@ -139,7 +148,6 @@ async function signInWithGoogle() {
   if (res.error) showLogin("登录失败：" + res.error.message);
 }
 
-
 async function signOut() {
   await sb.auth.signOut();
   showLogin("");
@@ -168,7 +176,7 @@ var tasks = [
 
 var icons = {
   left:   '<circle cx="50" cy="17" r="9.5"/><path d="M35 31C31.5 31 29 33.5 29 37V58C29 60.5 31 62 33 62S37 60.5 37 58V40H39V87C39 90 41.2 92 44 92S49 90 49 87V61H51V87C51 90 53.2 92 56 92S61 90 61 87V40H63V58C63 60.5 65 62 67 62S71 60.5 71 58V37C71 33.5 68.5 31 65 31Z"/>',
-  right:  '<circle cx="50" cy="17" r="9.5"/><path d="M40 31C36.5 31 34 33.5 33 37L26 57C25.2 59.3 26.8 61.5 29 61.5 31 61.5 32.5 60.2 33.2 58.2L39 41H41L32 68H41V87C41 90 43 92 45.5 92S50 90 50 87V68H51V87C51 90 53 92 55.5 92S60 90 60 87V68H69L60 41H62L67.8 58.2C68.5 60.2 70 61.5 72 61.5 74.2 61.5 75.8 59.3 75 57L68 37C67 33.5 64.5 31 61 31Z"/>',
+  right:  '<circle cx="50" cy="17" r="9.5"/><path d="M40 31C36.5 31 34 33.5 33 37L26 57C25.2 59.3 26.8 61.5 29 61.5 31 61.5 32.5 60.2 33.2 58.2L39 41H41L32 68H41V87C41 90 43 92 45.5 92S50 90 50 87V68H51V87C51 90 53 92 55.5 92S60 90 60 87V68H69L60 41H62L67.8 58.2C68.5 60.2 70 61.5 72 61.5 74.2 61.5 75.8 59.3 75 57L68 37C67.3 33.5 64.5 31 61 31Z"/>',
   books:  '<path d="M22 25C22 21 25 18 29 18H74V72H29C26.5 72 24.5 73.5 24.5 76S26.5 80 29 80H74V86H29C23 86 18 81 18 75V25H22ZM32 28V62H66V28H32ZM38 36H60V42H38V36ZM38 48H54V54H38V48Z"/>',
   office: '<path d="M50 14L14 36H22V84H42V60H58V84H78V36H86L50 14ZM36 44H46V54H36V44ZM54 44H64V54H54V44Z"/>',
   clinic: '<path d="M40 16H60V40H84V60H60V84H40V60H16V40H40V16Z"/>',
@@ -178,7 +186,7 @@ var icons = {
 // === 2. BUILD PANELS & HELPERS ===
 var $ = function(id) { return document.getElementById(id); };
 var pad = function(n) { return String(n).padStart(2, "0"); };
-var state = { left: {}, right: {} }, audioCtx = null;
+var state = { left: { on: false }, right: { on: false } }, audioCtx = null;
 
 ["left", "right"].forEach(function(side) {
   var isL = side === "left", list = isL ? boys : girls;
@@ -223,8 +231,84 @@ function exportCSV() {
   a.download = todayKey() + ".csv";
   a.click();
 }
+// === 4. USB SERIAL RELAY CONNECT / DISCONNECT & AUTO-DETECT ===
+var usbPort = null, usbWriter = null, manualDisconnected = false;
 
-// === 4. TIMER & TOGGLE ===
+function setUSBUI(isConnected, tooltipText) {
+  var dot = $("usb-dot");
+  if (isConnected) {
+    dot.classList.add("connected");
+    dot.title = tooltipText || "USB灯控器：已连接（点击断开连接）";
+  } else {
+    dot.classList.remove("connected");
+    dot.title = tooltipText || "USB灯控器：未连接（点击连接）";
+  }
+}
+
+async function setupPort(port, isAuto) {
+  try {
+    if (!port.readable && !port.writable) await port.open({ baudRate: 9600 });
+    usbPort = port;
+    usbWriter = port.writable.getWriter();
+    manualDisconnected = false;
+    setUSBUI(true, isAuto ? "USB灯控器：已自动连接（点击断开连接）" : "USB灯控器：已连接（点击断开连接）");
+    await controlLight("left", !!state.left.on);
+    await controlLight("right", !!state.right.on);
+  } catch (err) {
+    setUSBUI(false, "USB灯控器：连接失败或被占用（点击重试）");
+  }
+}
+
+async function toggleUSBConnection() {
+  if (!("serial" in navigator)) return alert("请使用 Chrome 或 Edge 浏览器以支持 USB 灯控功能！");
+  if (usbPort || usbWriter) {
+    try {
+      await controlLight("left", false);
+      await controlLight("right", false);
+      if (usbWriter) { await usbWriter.close(); usbWriter.releaseLock(); }
+      if (usbPort) { await usbPort.close(); }
+    } catch (err) {} finally {
+      usbWriter = null; usbPort = null; manualDisconnected = true;
+      setUSBUI(false, "USB灯控器：已手动断开（点击重新连接）");
+    }
+    return;
+  }
+  try {
+    var port = await navigator.serial.requestPort();
+    await setupPort(port, false);
+  } catch (err) {}
+}
+
+async function autoConnectUSBLights() {
+  if (!("serial" in navigator) || manualDisconnected) return;
+  try {
+    var ports = await navigator.serial.getPorts();
+    if (ports.length > 0) await setupPort(ports[0], true);
+  } catch (err) {}
+}
+
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("connect", async function(e) {
+    if (!usbWriter && !manualDisconnected) await setupPort(e.target, true);
+  });
+  navigator.serial.addEventListener("disconnect", function(e) {
+    if (usbPort === e.target) {
+      usbPort = null; usbWriter = null;
+      setUSBUI(false, "USB灯控器：已拔出（点击重新连接）");
+    }
+  });
+}
+window.addEventListener("DOMContentLoaded", autoConnectUSBLights);
+
+async function controlLight(side, turnOn) {
+  if (!usbWriter) return;
+  var cmd = (side === "left")
+    ? (turnOn ? new Uint8Array([0xA0, 0x01, 0x01, 0xA2]) : new Uint8Array([0xA0, 0x01, 0x00, 0xA1]))
+    : (turnOn ? new Uint8Array([0xA0, 0x02, 0x01, 0xA3]) : new Uint8Array([0xA0, 0x02, 0x00, 0xA2]));
+  try { await usbWriter.write(cmd); } catch (err) {}
+}
+
+// === 5. TIMER & TOGGLE ===
 function fmtClock(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
 function fmtDur(s)   { return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
 function beep() {
@@ -263,6 +347,7 @@ function toggle(side) {
     $(side + "-svg").innerHTML = icons[t.id] || icons[side];
     $(side + "-badge").textContent = s.name + "：" + t.activeText;
     $(side + "-btn").textContent = "🔙 回来";
+    controlLight(side, true);
     s.timer = setInterval(function() { tick(side); }, 250);
   } else {
     tick(side);
@@ -278,6 +363,7 @@ function toggle(side) {
     $(side + "-badge").textContent = (side === "left" ? "🚹" : "🚺") + " ：目前无人外出";
     $(side + "-time").textContent = "00:00";
     $(side + "-btn").textContent = "✅ 确认";
+    controlLight(side, false);
   }
 }
 </script>
