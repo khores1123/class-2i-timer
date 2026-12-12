@@ -37,9 +37,9 @@
   .panel.active .action-btn { background: #ffeb3b; color: #111; }
   .action-btn:active { transform: scale(0.95); }
 
-  #corner-tools { position: fixed; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 10px; z-index: 100; }
-  #log-btn { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; line-height: 26px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); opacity: 0.45; transition: opacity 0.2s, transform 0.2s; }
-  #log-btn:hover { opacity: 1; transform: scale(1.15); }
+  #corner-tools { position: fixed; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 8px; z-index: 100; }
+  .tool-icon-btn { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; line-height: 26px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); opacity: 0.45; transition: opacity 0.2s, transform 0.2s; }
+  .tool-icon-btn:hover { opacity: 1; transform: scale(1.15); }
 
   #usb-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #ef4444; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); opacity: 0.45; transition: opacity 0.2s, transform 0.2s, background-color 0.3s; }
   #usb-dot:hover { opacity: 1; transform: scale(1.35); }
@@ -57,14 +57,14 @@
   .google-btn:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); }
   #auth-msg { margin-top: 14px; font-size: 13px; color: #dc2626; min-height: 18px; }
 
-  #log-modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
-  #log-modal.open { display: flex; }
-  .modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 82vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 84vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
   .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .modal-header h2 { margin: 0; font-size: 22px; color: #1e293b; }
   .modal-actions { display: flex; gap: 8px; }
   .modal-actions button { padding: 8px 14px; font-size: 14px; border-radius: 8px; box-shadow: none; }
-  .btn-export { background: #2563eb; color: #fff; }
+  .btn-export, .btn-save { background: #2563eb; color: #fff; }
   .btn-clear { background: #fee2e2; color: #b91c1c; }
   .btn-close { background: #e2e8f0; color: #334155; }
   .table-wrap { overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; }
@@ -72,6 +72,13 @@
   th { background: #f1f5f9; color: #334155; padding: 10px; position: sticky; top: 0; }
   td { padding: 10px; border-top: 1px solid #e2e8f0; color: #1e293b; }
   .overtime-tag { color: #dc2626; font-weight: bold; }
+
+  .roster-grid { display: flex; gap: 16px; flex: 1; min-height: 300px; }
+  .roster-col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .roster-col label { font-weight: bold; font-size: 15px; color: #1e293b; }
+  .roster-col textarea { flex: 1; resize: none; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-family: inherit; font-size: 15px; line-height: 1.6; }
+  .roster-hint { margin: 0 0 10px; font-size: 13px; color: #64748b; }
+  #roster-status { margin-top: 10px; font-size: 13px; font-weight: bold; color: #16a34a; min-height: 18px; }
 </style>
 </head>
 <body>
@@ -94,11 +101,12 @@
 </div>
 
 <div id="corner-tools">
-  <button id="log-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
+  <button id="roster-btn" class="tool-icon-btn" type="button" title="编辑学生名单" onclick="openRosterModal()">⚙️</button>
+  <button id="log-btn" class="tool-icon-btn" type="button" title="查看今日外出记录" onclick="openLogModal()">📋</button>
   <button id="usb-dot" type="button" title="USB灯控器：未连接（点击连接）" onclick="toggleUSBConnection()"></button>
 </div>
 
-<div id="log-modal" onclick="if(event.target===this) closeLogModal()">
+<div id="log-modal" class="modal-backdrop" onclick="if(event.target===this) closeLogModal()">
   <div class="modal-card">
     <div class="modal-header">
       <h2 id="log-title">📋 今日外出记录</h2>
@@ -116,16 +124,42 @@
     </div>
   </div>
 </div>
+
+<div id="roster-modal" class="modal-backdrop" onclick="if(event.target===this) closeRosterModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>⚙️ 编辑班级学生名单 (2I)</h2>
+      <div class="modal-actions">
+        <button type="button" class="btn-save" id="save-roster-btn" onclick="saveRosterToSupabase()">💾 保存名单</button>
+        <button type="button" class="btn-close" onclick="closeRosterModal()">✖ 关闭</button>
+      </div>
+    </div>
+    <p class="roster-hint">每行输入一个学生姓名（最多支持30位男同学与30位女同学），保存后将自动同步至云端。</p>
+    <div class="roster-grid">
+      <div class="roster-col">
+        <label for="boys-textarea">🚹 男同学名单 (最多30人)</label>
+        <textarea id="boys-textarea" placeholder="每行一个名字..."></textarea>
+      </div>
+      <div class="roster-col">
+        <label for="girls-textarea">🚺 女同学名单 (最多30人)</label>
+        <textarea id="girls-textarea" placeholder="每行一个名字..."></textarea>
+      </div>
+    </div>
+    <div id="roster-status"></div>
+  </div>
+</div>
 <script>
 // === 0. SUPABASE AUTH ===
 var SUPABASE_URL = "https://" + "qptxchnvetksbsakggmx.supabase.co";
 var SUPABASE_KEY = "sb_publishable_TWERboDcOYKUcNWffMMKIg_-kqcUp_A";
+var CLASS_NAME = "2I";
 var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 function showApp(user) {
   document.getElementById("auth-gate").style.display = "none";
   document.getElementById("user-bar").style.display = "flex";
   document.getElementById("user-email").textContent = user.email || "已登录";
+  loadRosterFromSupabase();
 }
 
 function showLogin(msg) {
@@ -161,10 +195,10 @@ sb.auth.onAuthStateChange(function(event, session) {
   }
 });
 
-// === 1. SETTINGS (Edit names, tasks, and alert seconds here) ===
+// === 1. SETTINGS (Default 30 boys & 30 girls, tasks, and alert seconds) ===
 var ALERT_SEC = 300; // 300s = 5 minutes
-var boys  = ["黄小明", "男同学2", "男同学3", "男同学4", "男同学5", "男同学6", "男同学7", "男同学8", "男同学9", "男同学10", "男同学11", "男同学12", "男同学13", "男同学14", "男同学15", "男同学16", "男同学17", "男同学18", "男同学19", "男同学20"];
-var girls = ["许小美", "女同学2", "女同学3", "女同学4", "女同学5", "女同学6", "女同学7", "女同学8", "女同学9", "女同学10", "女同学11", "女同学12", "女同学13", "女同学14", "女同学15", "女同学16", "女同学17", "女同学18", "女同学19", "女同学20"];
+var boys = Array.from({ length: 30 }, function(_, i) { return i === 0 ? "黄小明" : "男同学" + (i + 1); });
+var girls = Array.from({ length: 30 }, function(_, i) { return i === 0 ? "许小美" : "女同学" + (i + 1); });
 
 var tasks = [
   { id: "toilet", label: "🚽 上厕所", activeText: "正在上厕所" },
@@ -183,27 +217,93 @@ var icons = {
   other:  '<circle cx="62" cy="18" r="8.5"/><path d="M45 32L32 45L38 51L47 42L53 48L36 68L22 68V76H41L56 59L64 67L56 86L64 90L75 64L62 51L69 43L79 52L85 46L68 30C63 26 51 26 45 32Z"/>'
 };
 
-// === 2. BUILD PANELS & HELPERS ===
+// === 2. BUILD PANELS & ROSTER SYNC ===
 var $ = function(id) { return document.getElementById(id); };
 var pad = function(n) { return String(n).padStart(2, "0"); };
 var state = { left: { on: false }, right: { on: false } }, audioCtx = null;
 
+function renderStudentDropdowns() {
+  ["left", "right"].forEach(function(side) {
+    var sel = $(side + "-select");
+    if (!sel) return;
+    var currentVal = sel.value;
+    var isL = side === "left";
+    var list = isL ? boys : girls;
+    sel.innerHTML = '<option value="">-- 选择' + (isL ? "男" : "女") + '同学 --</option>' +
+      list.map(function(n, i) { return '<option value="' + n + '">' + (i + 1) + '. ' + n + '</option>'; }).join("");
+    if (list.indexOf(currentVal) !== -1) sel.value = currentVal;
+  });
+}
+
+async function loadRosterFromSupabase() {
+  try {
+    var res = await sb.from("class_rosters").select("boys, girls").eq("class_name", CLASS_NAME).maybeSingle();
+    if (res.data) {
+      if (Array.isArray(res.data.boys) && res.data.boys.length) boys = res.data.boys.slice(0, 30);
+      if (Array.isArray(res.data.girls) && res.data.girls.length) girls = res.data.girls.slice(0, 30);
+      renderStudentDropdowns();
+    }
+  } catch (e) {}
+}
+
+function openRosterModal() {
+  $("boys-textarea").value = boys.join("\n");
+  $("girls-textarea").value = girls.join("\n");
+  $("roster-status").textContent = "";
+  $("roster-modal").classList.add("open");
+}
+
+function closeRosterModal() {
+  $("roster-modal").classList.remove("open");
+}
+
+async function saveRosterToSupabase() {
+  var newBoys = $("boys-textarea").value.split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 30);
+  var newGirls = $("girls-textarea").value.split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 30);
+  if (!newBoys.length || !newGirls.length) return alert("男同学和女同学名单都至少需要保留1个名字！");
+
+  var btn = $("save-roster-btn");
+  var status = $("roster-status");
+  btn.disabled = true;
+  status.style.color = "#2563eb";
+  status.textContent = "正在保存到云端...";
+
+  var res = await sb.from("class_rosters").upsert({
+    class_name: CLASS_NAME,
+    boys: newBoys,
+    girls: newGirls,
+    updated_at: new Date().toISOString()
+  });
+
+  btn.disabled = false;
+  if (res.error) {
+    status.style.color = "#dc2626";
+    status.textContent = "保存失败：" + res.error.message;
+  } else {
+    boys = newBoys;
+    girls = newGirls;
+    renderStudentDropdowns();
+    status.style.color = "#16a34a";
+    status.textContent = "✅ 名单已成功更新并保存！（男：" + boys.length + "人，女：" + girls.length + "人）";
+  }
+}
+
 ["left", "right"].forEach(function(side) {
-  var isL = side === "left", list = isL ? boys : girls;
+  var isL = side === "left";
   document.body.insertAdjacentHTML("beforeend",
     '<div id="' + side + '-panel" class="panel">' +
       '<div class="timer-frame"><div class="timer-label">分钟：秒数</div><div id="' + side + '-time" class="timer-value">00:00</div></div>' +
       '<div class="center-stage"><svg id="' + side + '-svg" viewBox="0 0 100 100">' + icons[side] + '</svg>' +
       '<div id="' + side + '-badge" class="status-display">' + (isL ? "🚹" : "🚺") + ' ：目前无人外出</div></div>' +
       '<div class="controls"><div class="select-group">' +
-        '<select id="' + side + '-select"><option value="">-- 选择' + (isL ? "男" : "女") + '同学 --</option>' +
-        list.map(function(n, i) { return '<option value="' + n + '">' + (i + 1) + '. ' + n + '</option>'; }).join("") + '</select>' +
+        '<select id="' + side + '-select"></select>' +
         '<select id="' + side + '-task">' +
         tasks.map(function(t) { return '<option value="' + t.id + '">' + t.label + '</option>'; }).join("") + '</select>' +
       '</div><button id="' + side + '-btn" class="action-btn" type="button" onclick="toggle(\'' + side + '\')">✅ 确认</button></div>' +
     '</div>'
   );
 });
+renderStudentDropdowns();
 
 // === 3. DAILY LOGS ===
 function todayKey() { var d = new Date(); return "2I_log_" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
