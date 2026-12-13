@@ -3,83 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>2I班，外出时间与通知</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-  body { margin: 0; display: flex; height: 100vh; font-family: "Microsoft YaHei", sans-serif; }
-  .panel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 24px 32px; transition: 0.4s; box-sizing: border-box; }
-  #left-panel { background: #add8e6; }
-  #right-panel { background: #ffcccb; }
-  #left-panel.active { background: #00008b; }
-  #right-panel.active { background: #8b0000; }
-
-  .timer-frame { background: rgba(255,255,255,0.92); border: 4px solid rgba(0,0,0,0.15); border-radius: 22px; padding: 12px 38px 14px; text-align: center; min-width: 240px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); transition: 0.4s; }
-  .panel.active .timer-frame { background: rgba(15,23,42,0.85); border-color: rgba(255,255,255,0.45); color: #fff; }
-  .panel.alert .timer-frame { background: #b71c1c; border-color: #ffeb3b; color: #ffeb3b; animation: pulse 1s infinite; }
-  .timer-label { font-size: 18px; font-weight: bold; letter-spacing: 3px; opacity: 0.75; }
-  .timer-value { font-size: 58px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 4px; }
-  @keyframes pulse { 50% { transform: scale(1.05); } }
-
-  .center-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 92%; }
-  svg { width: 175px; height: 175px; transition: 0.3s; }
-  #left-svg { fill: #1a2a4a; }
-  #right-svg { fill: #4a1a1a; }
-  .panel.active svg { fill: #fff !important; transform: scale(1.06); }
-
-  .status-display { font-size: 36px; font-weight: 900; padding: 20px 30px; border-radius: 22px; background: rgba(255,255,255,0.85); color: #1e293b; text-align: center; line-height: 1.3; width: 92%; max-width: 520px; box-shadow: 0 8px 20px rgba(0,0,0,0.12); transition: 0.3s; }
-  .panel.active .status-display { background: #ffeb3b; color: #111; font-size: 40px; transform: scale(1.03); box-shadow: 0 12px 28px rgba(0,0,0,0.3); }
-
-  .controls { display: flex; align-items: center; gap: 10px; width: 96%; max-width: 580px; }
-  .select-group { display: flex; flex-direction: column; gap: 8px; flex: 1; }
-  select, button { font-weight: bold; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.18); cursor: pointer; font-family: inherit; }
-  select { width: 100%; padding: 10px 12px; font-size: 18px; text-align: center; background: #fff; color: #1e293b; }
-  select:disabled { background: #e9ecef; color: #333; cursor: not-allowed; }
-  .action-btn { padding: 0 24px; height: 92px; font-size: 22px; background: #fff; color: #1e293b; white-space: nowrap; transition: 0.2s; }
-  .panel.active .action-btn { background: #ffeb3b; color: #111; }
-  .action-btn:active { transform: scale(0.95); }
-
-  #corner-tools { position: fixed; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 8px; z-index: 100; }
-  .tool-icon-btn { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; line-height: 26px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); opacity: 0.45; transition: opacity 0.2s, transform 0.2s; }
-  .tool-icon-btn:hover { opacity: 1; transform: scale(1.15); }
-
-  #usb-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #ef4444; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); opacity: 0.45; transition: opacity 0.2s, transform 0.2s, background-color 0.3s; }
-  #usb-dot:hover { opacity: 1; transform: scale(1.35); }
-  #usb-dot.connected { background: #22c55e; opacity: 0.35; }
-  #usb-dot.connected:hover { opacity: 1; }
-
-  #user-bar { position: fixed; bottom: 10px; left: 12px; display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.88); padding: 4px 10px; border-radius: 8px; font-size: 12px; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.12); z-index: 100; }
-  #user-bar button { padding: 3px 8px; font-size: 12px; border-radius: 6px; background: #fee2e2; color: #b91c1c; box-shadow: none; }
-
-  #auth-gate { position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); z-index: 9999; display: flex; align-items: center; justify-content: center; }
-  .auth-card { background: #fff; border-radius: 24px; padding: 36px 32px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.4); }
-  .auth-card h1 { margin: 0 0 8px; font-size: 24px; color: #0f172a; }
-  .auth-card p { margin: 0 0 24px; font-size: 14px; color: #64748b; }
-  .google-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; font-size: 16px; background: #fff; color: #1e293b; border: 2px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: 0.2s; }
-  .google-btn:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); }
-  #auth-msg { margin-top: 14px; font-size: 13px; color: #dc2626; min-height: 18px; }
-
-  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
-  .modal-backdrop.open { display: flex; }
-  .modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 84vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
-  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .modal-header h2 { margin: 0; font-size: 22px; color: #1e293b; }
-  .modal-actions { display: flex; gap: 8px; }
-  .modal-actions button { padding: 8px 14px; font-size: 14px; border-radius: 8px; box-shadow: none; }
-  .btn-export, .btn-save { background: #2563eb; color: #fff; }
-  .btn-clear { background: #fee2e2; color: #b91c1c; }
-  .btn-close { background: #e2e8f0; color: #334155; }
-  .table-wrap { overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
-  th { background: #f1f5f9; color: #334155; padding: 10px; position: sticky; top: 0; }
-  td { padding: 10px; border-top: 1px solid #e2e8f0; color: #1e293b; }
-  .overtime-tag { color: #dc2626; font-weight: bold; }
-
-  .roster-grid { display: flex; gap: 16px; flex: 1; min-height: 300px; }
-  .roster-col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-  .roster-col label { font-weight: bold; font-size: 15px; color: #1e293b; }
-  .roster-col textarea { flex: 1; resize: none; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-family: inherit; font-size: 15px; line-height: 1.6; }
-  .roster-hint { margin: 0 0 10px; font-size: 13px; color: #64748b; }
-  #roster-status { margin-top: 10px; font-size: 13px; font-weight: bold; color: #16a34a; min-height: 18px; }
-</style>
+<link rel="stylesheet" href="style.css">
+<script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
@@ -96,6 +21,7 @@
 </div>
 
 <div id="user-bar">
+  <span id="sync-badge">🟢 已同步</span>
   <span id="user-email"></span>
   <button type="button" onclick="signOut()">退出</button>
 </div>
@@ -134,7 +60,7 @@
         <button type="button" class="btn-close" onclick="closeRosterModal()">✖ 关闭</button>
       </div>
     </div>
-    <p class="roster-hint">每行输入一个学生姓名（最多支持30位男同学与30位女同学），保存后将自动同步至云端。</p>
+    <p class="roster-hint">每行输入一个学生姓名（最多支持30位男同学与30位女同学），保存后将自动同步至所有电脑。</p>
     <div class="roster-grid">
       <div class="roster-col">
         <label for="boys-textarea">🚹 男同学名单 (最多30人)</label>
@@ -148,55 +74,98 @@
     <div id="roster-status"></div>
   </div>
 </div>
-<script>
-// === 0. SUPABASE AUTH ===
-var SUPABASE_URL = "https://" + "qptxchnvetksbsakggmx.supabase.co";
+
+<script src="app-core.js"></script>
+<script src="app-usb.js"></script>
+<script src="app-sync.js"></script>
+</body>
+</html>
+body { margin: 0; display: flex; height: 100vh; font-family: "Microsoft YaHei", sans-serif; }
+.panel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 24px 32px; transition: 0.4s; box-sizing: border-box; }
+#left-panel { background: #add8e6; }
+#right-panel { background: #ffcccb; }
+#left-panel.active { background: #00008b; }
+#right-panel.active { background: #8b0000; }
+
+.timer-frame { background: rgba(255,255,255,0.92); border: 4px solid rgba(0,0,0,0.15); border-radius: 22px; padding: 12px 38px 14px; text-align: center; min-width: 240px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); transition: 0.4s; }
+.panel.active .timer-frame { background: rgba(15,23,42,0.85); border-color: rgba(255,255,255,0.45); color: #fff; }
+.panel.alert .timer-frame { background: #b71c1c; border-color: #ffeb3b; color: #ffeb3b; animation: pulse 1s infinite; }
+.timer-label { font-size: 18px; font-weight: bold; letter-spacing: 3px; opacity: 0.75; }
+.timer-value { font-size: 58px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 4px; }
+@keyframes pulse { 50% { transform: scale(1.05); } }
+
+.center-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 92%; }
+svg { width: 175px; height: 175px; transition: 0.3s; }
+#left-svg { fill: #1a2a4a; }
+#right-svg { fill: #4a1a1a; }
+.panel.active svg { fill: #fff !important; transform: scale(1.06); }
+
+.status-display { font-size: 36px; font-weight: 900; padding: 20px 30px; border-radius: 22px; background: rgba(255,255,255,0.85); color: #1e293b; text-align: center; line-height: 1.3; width: 92%; max-width: 520px; box-shadow: 0 8px 20px rgba(0,0,0,0.12); transition: 0.3s; }
+.panel.active .status-display { background: #ffeb3b; color: #111; font-size: 40px; transform: scale(1.03); box-shadow: 0 12px 28px rgba(0,0,0,0.3); }
+
+.controls { display: flex; align-items: center; gap: 10px; width: 96%; max-width: 580px; }
+.select-group { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+select, button { font-weight: bold; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.18); cursor: pointer; font-family: inherit; }
+select { width: 100%; padding: 10px 12px; font-size: 18px; text-align: center; background: #fff; color: #1e293b; }
+select:disabled { background: #e9ecef; color: #333; cursor: not-allowed; }
+.action-btn { padding: 0 24px; height: 92px; font-size: 22px; background: #fff; color: #1e293b; white-space: nowrap; transition: 0.2s; }
+.panel.active .action-btn { background: #ffeb3b; color: #111; }
+.action-btn:active { transform: scale(0.95); }
+.action-btn:disabled { opacity: 0.6; cursor: wait; }
+
+#corner-tools { position: fixed; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 8px; z-index: 100; }
+.tool-icon-btn { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 14px; line-height: 26px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); opacity: 0.45; transition: opacity 0.2s, transform 0.2s; }
+.tool-icon-btn:hover { opacity: 1; transform: scale(1.15); }
+
+#usb-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #ef4444; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); opacity: 0.45; transition: opacity 0.2s, transform 0.2s, background-color 0.3s; }
+#usb-dot:hover { opacity: 1; transform: scale(1.35); }
+#usb-dot.connected { background: #22c55e; opacity: 0.35; }
+#usb-dot.connected:hover { opacity: 1; }
+
+#user-bar { position: fixed; bottom: 10px; left: 12px; display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.88); padding: 4px 10px; border-radius: 8px; font-size: 12px; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.12); z-index: 100; }
+#user-bar button { padding: 3px 8px; font-size: 12px; border-radius: 6px; background: #fee2e2; color: #b91c1c; box-shadow: none; }
+#sync-badge { font-weight: bold; color: #16a34a; }
+
+#auth-gate { position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); z-index: 9999; display: flex; align-items: center; justify-content: center; }
+.auth-card { background: #fff; border-radius: 24px; padding: 36px 32px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.4); }
+.auth-card h1 { margin: 0 0 8px; font-size: 24px; color: #0f172a; }
+.auth-card p { margin: 0 0 24px; font-size: 14px; color: #64748b; }
+.google-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; font-size: 16px; background: #fff; color: #1e293b; border: 2px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: 0.2s; }
+.google-btn:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); }
+#auth-msg { margin-top: 14px; font-size: 13px; color: #dc2626; min-height: 18px; }
+
+.modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 200; align-items: center; justify-content: center; }
+.modal-backdrop.open { display: flex; }
+.modal-card { background: #fff; border-radius: 18px; width: 90%; max-width: 720px; max-height: 84vh; display: flex; flex-direction: column; padding: 22px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.modal-header h2 { margin: 0; font-size: 22px; color: #1e293b; }
+.modal-actions { display: flex; gap: 8px; }
+.modal-actions button { padding: 8px 14px; font-size: 14px; border-radius: 8px; box-shadow: none; }
+.btn-export, .btn-save { background: #2563eb; color: #fff; }
+.btn-clear { background: #fee2e2; color: #b91c1c; }
+.btn-close { background: #e2e8f0; color: #334155; }
+.table-wrap { overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
+th { background: #f1f5f9; color: #334155; padding: 10px; position: sticky; top: 0; }
+td { padding: 10px; border-top: 1px solid #e2e8f0; color: #1e293b; }
+.overtime-tag { color: #dc2626; font-weight: bold; }
+
+.roster-grid { display: flex; gap: 16px; flex: 1; min-height: 300px; }
+.roster-col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.roster-col label { font-weight: bold; font-size: 15px; color: #1e293b; }
+.roster-col textarea { flex: 1; resize: none; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-family: inherit; font-size: 15px; line-height: 1.6; }
+.roster-hint { margin: 0 0 10px; font-size: 13px; color: #64748b; }
+#roster-status { margin-top: 10px; font-size: 13px; font-weight: bold; color: #16a34a; min-height: 18px; }
+// === 0. SUPABASE CONFIG & GLOBALS ===
+var SUPABASE_URL = "https://supabase.co";
 var SUPABASE_KEY = "sb_publishable_TWERboDcOYKUcNWffMMKIg_-kqcUp_A";
 var CLASS_NAME = "2I";
+
 var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+var syncChannel = null;
+var syncedLogs = [];
 
-function showApp(user) {
-  document.getElementById("auth-gate").style.display = "none";
-  document.getElementById("user-bar").style.display = "flex";
-  document.getElementById("user-email").textContent = user.email || "已登录";
-  loadRosterFromSupabase();
-}
-
-function showLogin(msg) {
-  document.getElementById("auth-gate").style.display = "flex";
-  document.getElementById("user-bar").style.display = "none";
-  document.getElementById("auth-sub").textContent = "请先登录后使用班级外出记录系统";
-  document.getElementById("google-login-btn").style.display = "flex";
-  if (msg) document.getElementById("auth-msg").textContent = msg;
-}
-
-async function signInWithGoogle() {
-  document.getElementById("auth-msg").textContent = "正在跳转到 Google 登录...";
-  var res = await sb.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: window.location.origin,
-      queryParams: { prompt: "select_account" }
-    }
-  });
-  if (res.error) showLogin("登录失败：" + res.error.message);
-}
-
-async function signOut() {
-  await sb.auth.signOut();
-  showLogin("");
-}
-
-sb.auth.onAuthStateChange(function(event, session) {
-  if (session && session.user) {
-    showApp(session.user);
-  } else {
-    showLogin("");
-  }
-});
-
-// === 1. SETTINGS (Default 30 boys & 30 girls, tasks, and alert seconds) ===
-var ALERT_SEC = 300; // 300s = 5 minutes
+var ALERT_SEC = 300;
 var boys = Array.from({ length: 30 }, function(_, i) { return i === 0 ? "黄小明" : "男同学" + (i + 1); });
 var girls = Array.from({ length: 30 }, function(_, i) { return i === 0 ? "许小美" : "女同学" + (i + 1); });
 
@@ -217,32 +186,59 @@ var icons = {
   other:  '<circle cx="62" cy="18" r="8.5"/><path d="M45 32L32 45L38 51L47 42L53 48L36 68L22 68V76H41L56 59L64 67L56 86L64 90L75 64L62 51L69 43L79 52L85 46L68 30C63 26 51 26 45 32Z"/>'
 };
 
-// === 2. BUILD PANELS & ROSTER SYNC ===
 var $ = function(id) { return document.getElementById(id); };
 var pad = function(n) { return String(n).padStart(2, "0"); };
-var state = { left: { on: false }, right: { on: false } }, audioCtx = null;
+var state = { left: { on: false }, right: { on: false } };
+var audioCtx = null;
 
+// === 1. BUILD PANELS ===
+["left", "right"].forEach(function(side) {
+  var isL = side === "left";
+  document.body.insertAdjacentHTML("beforeend",
+    '<div id="' + side + '-panel" class="panel">' +
+      '<div class="timer-frame"><div class="timer-label">分钟：秒数</div><div id="' + side + '-time" class="timer-value">00:00</div></div>' +
+      '<div class="center-stage"><svg id="' + side + '-svg" viewBox="0 0 100 100">' + icons[side] + '</svg>' +
+      '<div id="' + side + '-badge" class="status-display">' + (isL ? "🚹" : "🚺") + ' ：目前无人外出</div></div>' +
+      '<div class="controls"><div class="select-group">' +
+        '<select id="' + side + '-select"></select>' +
+        '<select id="' + side + '-task">' +
+        tasks.map(function(t) { return '<option value="' + t.id + '">' + t.label + '</option>'; }).join("") + '</select>' +
+      '</div><button id="' + side + '-btn" class="action-btn" type="button" onclick="toggle(\'' + side + '\')">✅ 确认</button></div>' +
+    '</div>'
+  );
+});
+
+// === 2. ROSTER DROPDOWNS & EDITOR ===
 function renderStudentDropdowns() {
   ["left", "right"].forEach(function(side) {
     var sel = $(side + "-select");
     if (!sel) return;
-    var currentVal = sel.value;
+    var currentVal = state[side].on ? state[side].name : sel.value;
     var isL = side === "left";
     var list = isL ? boys : girls;
     sel.innerHTML = '<option value="">-- 选择' + (isL ? "男" : "女") + '同学 --</option>' +
       list.map(function(n, i) { return '<option value="' + n + '">' + (i + 1) + '. ' + n + '</option>'; }).join("");
-    if (list.indexOf(currentVal) !== -1) sel.value = currentVal;
+    if (currentVal && list.indexOf(currentVal) !== -1) {
+      sel.value = currentVal;
+    } else if (currentVal && state[side].on) {
+      sel.insertAdjacentHTML("beforeend", '<option value="' + currentVal + '">' + currentVal + '</option>');
+      sel.value = currentVal;
+    }
   });
+}
+renderStudentDropdowns();
+
+function applyRosterData(row) {
+  if (!row) return;
+  if (Array.isArray(row.boys) && row.boys.length) boys = row.boys.slice(0, 30);
+  if (Array.isArray(row.girls) && row.girls.length) girls = row.girls.slice(0, 30);
+  renderStudentDropdowns();
 }
 
 async function loadRosterFromSupabase() {
   try {
     var res = await sb.from("class_rosters").select("boys, girls").eq("class_name", CLASS_NAME).maybeSingle();
-    if (res.data) {
-      if (Array.isArray(res.data.boys) && res.data.boys.length) boys = res.data.boys.slice(0, 30);
-      if (Array.isArray(res.data.girls) && res.data.girls.length) girls = res.data.girls.slice(0, 30);
-      renderStudentDropdowns();
-    }
+    if (res.data) applyRosterData(res.data);
   } catch (e) {}
 }
 
@@ -284,54 +280,10 @@ async function saveRosterToSupabase() {
     girls = newGirls;
     renderStudentDropdowns();
     status.style.color = "#16a34a";
-    status.textContent = "✅ 名单已成功更新并保存！（男：" + boys.length + "人，女：" + girls.length + "人）";
+    status.textContent = "✅ 名单已成功更新并同步至所有电脑！";
   }
 }
-
-["left", "right"].forEach(function(side) {
-  var isL = side === "left";
-  document.body.insertAdjacentHTML("beforeend",
-    '<div id="' + side + '-panel" class="panel">' +
-      '<div class="timer-frame"><div class="timer-label">分钟：秒数</div><div id="' + side + '-time" class="timer-value">00:00</div></div>' +
-      '<div class="center-stage"><svg id="' + side + '-svg" viewBox="0 0 100 100">' + icons[side] + '</svg>' +
-      '<div id="' + side + '-badge" class="status-display">' + (isL ? "🚹" : "🚺") + ' ：目前无人外出</div></div>' +
-      '<div class="controls"><div class="select-group">' +
-        '<select id="' + side + '-select"></select>' +
-        '<select id="' + side + '-task">' +
-        tasks.map(function(t) { return '<option value="' + t.id + '">' + t.label + '</option>'; }).join("") + '</select>' +
-      '</div><button id="' + side + '-btn" class="action-btn" type="button" onclick="toggle(\'' + side + '\')">✅ 确认</button></div>' +
-    '</div>'
-  );
-});
-renderStudentDropdowns();
-
-// === 3. DAILY LOGS ===
-function todayKey() { var d = new Date(); return "2I_log_" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-function getLogs() { try { return JSON.parse(localStorage.getItem(todayKey()) || "[]"); } catch (e) { return []; } }
-
-function openLogModal() {
-  var logs = getLogs();
-  $("log-title").textContent = "📋 今日外出记录（共 " + logs.length + " 次）";
-  $("log-tbody").innerHTML = logs.length
-    ? logs.map(function(r, i) {
-        var over = r.sec >= ALERT_SEC;
-        return '<tr><td>' + (i + 1) + '</td><td><strong>' + r.name + '</strong></td><td>' + r.task + '</td><td>' + r.out + '</td><td>' + r.in + '</td><td class="' + (over ? 'overtime-tag' : '') + '">' + r.dur + (over ? ' ⚠️' : '') + '</td></tr>';
-      }).join("")
-    : '<tr><td colspan="6" style="padding:24px; color:#64748b;">今天暂无外出记录</td></tr>';
-  $("log-modal").classList.add("open");
-}
-function closeLogModal() { $("log-modal").classList.remove("open"); }
-function clearLogs() { if (confirm("确定要清空今天的所有外出记录吗？")) { localStorage.removeItem(todayKey()); openLogModal(); } }
-function exportCSV() {
-  var logs = getLogs();
-  if (!logs.length) return alert("今天暂无记录可导出！");
-  var csv = "\uFEFF序号,姓名,外出事项,外出时间,回来时间,用时\n" + logs.map(function(r, i) { return [i + 1, r.name, r.task, r.out, r.in, r.dur].join(","); }).join("\n");
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = todayKey() + ".csv";
-  a.click();
-}
-// === 4. USB SERIAL RELAY CONNECT / DISCONNECT & AUTO-DETECT ===
+// === 3. USB SERIAL RELAY (PLUG-AND-PLAY ON ANY PC) ===
 var usbPort = null, usbWriter = null, manualDisconnected = false;
 
 function setUSBUI(isConnected, tooltipText) {
@@ -407,8 +359,80 @@ async function controlLight(side, turnOn) {
     : (turnOn ? new Uint8Array([0xA0, 0x02, 0x01, 0xA3]) : new Uint8Array([0xA0, 0x02, 0x00, 0xA2]));
   try { await usbWriter.write(cmd); } catch (err) {}
 }
+// === 4. AUTHENTICATION ===
+function showApp(user) {
+  document.getElementById("auth-gate").style.display = "none";
+  document.getElementById("user-bar").style.display = "flex";
+  document.getElementById("user-email").textContent = user.email || "已登录";
+  loadRosterFromSupabase();
+  initLiveSync();
+}
 
-// === 5. TIMER & TOGGLE ===
+function showLogin(msg) {
+  document.getElementById("auth-gate").style.display = "flex";
+  document.getElementById("user-bar").style.display = "none";
+  document.getElementById("auth-sub").textContent = "请先登录后使用班级外出记录系统";
+  document.getElementById("google-login-btn").style.display = "flex";
+  if (msg) document.getElementById("auth-msg").textContent = msg;
+}
+
+async function signInWithGoogle() {
+  document.getElementById("auth-msg").textContent = "正在跳转到 Google 登录...";
+  var res = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } }
+  });
+  if (res.error) showLogin("登录失败：" + res.error.message);
+}
+
+async function signOut() {
+  if (syncChannel) { sb.removeChannel(syncChannel); syncChannel = null; }
+  await sb.auth.signOut();
+  showLogin("");
+}
+
+sb.auth.onAuthStateChange(function(event, session) {
+  if (session && session.user) showApp(session.user);
+  else showLogin("");
+});
+
+// === 5. SYNCHRONIZED DAILY LOGS ===
+function todayStr() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function getTodayLogs() {
+  var today = todayStr();
+  return (Array.isArray(syncedLogs) ? syncedLogs : []).filter(function(r) { return r.date === today; });
+}
+
+function renderLogTable() {
+  var logs = getTodayLogs();
+  $("log-title").textContent = "📋 今日外出记录（共 " + logs.length + " 次）";
+  $("log-tbody").innerHTML = logs.length
+    ? logs.map(function(r, i) {
+        var over = r.sec >= ALERT_SEC;
+        return '<tr><td>' + (i + 1) + '</td><td><strong>' + r.name + '</strong></td><td>' + r.task + '</td><td>' + r.out + '</td><td>' + r.in + '</td><td class="' + (over ? 'overtime-tag' : '') + '">' + r.dur + (over ? ' ⚠️' : '') + '</td></tr>';
+      }).join("")
+    : '<tr><td colspan="6" style="padding:24px; color:#64748b;">今天暂无外出记录</td></tr>';
+}
+
+function openLogModal() { renderLogTable(); $("log-modal").classList.add("open"); }
+function closeLogModal() { $("log-modal").classList.remove("open"); }
+
+async function clearLogs() {
+  if (!confirm("确定要清空所有电脑上今天的外出记录吗？")) return;
+  await sb.from("class_live_state").update({ daily_logs: [], updated_at: new Date().toISOString() }).eq("class_name", CLASS_NAME);
+}
+
+function exportCSV() {
+  var logs = getTodayLogs();
+  if (!logs.length) return alert("今天暂无记录可导出！");
+  var csv = "\uFEFF序号,姓名,外出事项,外出时间,回来时间,用时\n" + logs.map(function(r, i) { return [i + 1, r.name, r.task, r.out, r.in, r.dur].join(","); }).join("\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.download = "2I_log_" + todayStr() + ".csv";
+  a.click();
+}
+
+// === 6. REAL-TIME MULTI-PC TIMER & BUTTON SYNC ===
 function fmtClock(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
 function fmtDur(s)   { return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
 function beep() {
@@ -425,7 +449,7 @@ function beep() {
 function tick(side) {
   var s = state[side];
   if (!s.on) return;
-  s.sec = Math.floor((Date.now() - s.start) / 1000);
+  s.sec = Math.max(0, Math.floor((Date.now() - s.start) / 1000));
   $(side + "-time").textContent = fmtDur(s.sec);
   var min = Math.floor(s.sec / 60);
   if (s.sec >= ALERT_SEC && min > s.lastBeep) {
@@ -436,36 +460,118 @@ function tick(side) {
 }
 document.addEventListener("visibilitychange", function() { if (!document.hidden) { tick("left"); tick("right"); } });
 
-function toggle(side) {
-  var s = state[side], panel = $(side + "-panel"), sel = $(side + "-select"), taskSel = $(side + "-task");
-  if (!s.on) {
-    if (!sel.value) return alert(side === "left" ? "请先选择男同学姓名！" : "请先选择女同学姓名！");
-    var t = tasks.find(function(x) { return x.id === taskSel.value; }) || tasks[0];
-    Object.assign(s, { on: true, sec: 0, start: Date.now(), lastBeep: 0, name: sel.value, task: t.label.replace(/^[^\u4e00-\u9fa5]+/, "").trim(), out: fmtClock(new Date()) });
+function applySideState(side, studentName, startTimeMs, taskId) {
+  var s = state[side], panel = $(side + "-panel"), sel = $(side + "-select"), taskSel = $(side + "-task"), btn = $(side + "-btn");
+  var isRunning = Boolean(studentName && startTimeMs);
+
+  if (isRunning) {
+    var t = tasks.find(function(x) { return x.id === taskId; }) || tasks[0];
+    if (!s.on || s.start !== Number(startTimeMs) || s.name !== studentName) {
+      clearInterval(s.timer);
+      var elapsed = Math.max(0, Math.floor((Date.now() - Number(startTimeMs)) / 1000));
+      Object.assign(s, {
+        on: true, sec: elapsed, start: Number(startTimeMs), lastBeep: Math.floor(elapsed / 60),
+        name: studentName, taskId: t.id, task: t.label.replace(/^[^\u4e00-\u9fa5]+/, "").trim(),
+        out: fmtClock(new Date(Number(startTimeMs)))
+      });
+      s.timer = setInterval(function() { tick(side); }, 250);
+    }
+    if (Array.from(sel.options).every(function(o) { return o.value !== studentName; })) {
+      sel.insertAdjacentHTML("beforeend", '<option value="' + studentName + '">' + studentName + '</option>');
+    }
+    sel.value = studentName; taskSel.value = t.id;
     sel.disabled = taskSel.disabled = true;
     panel.classList.add("active");
+    if (s.sec >= ALERT_SEC) panel.classList.add("alert");
     $(side + "-svg").innerHTML = icons[t.id] || icons[side];
-    $(side + "-badge").textContent = s.name + "：" + t.activeText;
-    $(side + "-btn").textContent = "🔙 回来";
-    controlLight(side, true);
-    s.timer = setInterval(function() { tick(side); }, 250);
-  } else {
+    $(side + "-badge").textContent = studentName + "：" + t.activeText;
+    btn.textContent = "🔙 回来";
     tick(side);
-    var logs = getLogs();
-    logs.push({ name: s.name, task: s.task, out: s.out, in: fmtClock(new Date()), dur: fmtDur(s.sec), sec: s.sec });
-    try { localStorage.setItem(todayKey(), JSON.stringify(logs)); } catch (e) {}
+    controlLight(side, true);
+  } else {
     clearInterval(s.timer);
-    s.on = false;
+    s.on = false; s.sec = 0; s.name = "";
     sel.disabled = taskSel.disabled = false;
     sel.value = ""; taskSel.value = "toilet";
     panel.classList.remove("active", "alert");
     $(side + "-svg").innerHTML = icons[side];
     $(side + "-badge").textContent = (side === "left" ? "🚹" : "🚺") + " ：目前无人外出";
     $(side + "-time").textContent = "00:00";
-    $(side + "-btn").textContent = "✅ 确认";
+    btn.textContent = "✅ 确认";
     controlLight(side, false);
   }
 }
-</script>
-</body>
-</html>
+
+function applyLiveRow(row) {
+  if (!row) return;
+  syncedLogs = Array.isArray(row.daily_logs) ? row.daily_logs : [];
+  if ($("log-modal").classList.contains("open")) renderLogTable();
+  applySideState("left", row.boy_student, row.boy_start_time, row.boy_task);
+  applySideState("right", row.girl_student, row.girl_start_time, row.girl_task);
+}
+
+async function initLiveSync() {
+  var badge = $("sync-badge");
+  badge.textContent = "🟡 连接中...";
+  var res = await sb.from("class_live_state").select("*").eq("class_name", CLASS_NAME).maybeSingle();
+  if (res.data) applyLiveRow(res.data);
+
+  if (syncChannel) sb.removeChannel(syncChannel);
+  syncChannel = sb.channel("sync-class-" + CLASS_NAME)
+    .on("postgres_changes", { event: "*", schema: "public", table: "class_live_state", filter: "class_name=eq." + CLASS_NAME }, function(payload) {
+      if (payload.new) applyLiveRow(payload.new);
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "class_rosters", filter: "class_name=eq." + CLASS_NAME }, function(payload) {
+      if (payload.new) applyRosterData(payload.new);
+    })
+    .subscribe(function(status) {
+      if (status === "SUBSCRIBED") { badge.style.color = "#16a34a"; badge.textContent = "🟢 已多机同步"; }
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") { badge.style.color = "#dc2626"; badge.textContent = "🔴 同步重连中..."; }
+    });
+}
+
+async function toggle(side) {
+  var s = state[side], sel = $(side + "-select"), taskSel = $(side + "-task"), btn = $(side + "-btn");
+  var isLeft = side === "left";
+
+  if (!s.on) {
+    if (!sel.value) return alert(isLeft ? "请先选择男同学姓名！" : "请先选择女同学姓名！");
+    var studentName = sel.value, taskId = taskSel.value, nowMs = Date.now();
+    btn.disabled = true;
+    applySideState(side, studentName, nowMs, taskId);
+    var patch = isLeft
+      ? { boy_student: studentName, boy_start_time: nowMs, boy_task: taskId, updated_at: new Date().toISOString() }
+      : { girl_student: studentName, girl_start_time: nowMs, girl_task: taskId, updated_at: new Date().toISOString() };
+    var res = await sb.from("class_live_state").update(patch).eq("class_name", CLASS_NAME);
+    btn.disabled = false;
+    if (res.error) alert("同步失败，请检查网络：" + res.error.message);
+  } else {
+    btn.disabled = true;
+    var latest = await sb.from("class_live_state").select("*").eq("class_name", CLASS_NAME).maybeSingle();
+    var row = latest.data || {};
+    var activeStudent = isLeft ? row.boy_student : row.girl_student;
+    var activeStart = isLeft ? row.boy_start_time : row.girl_start_time;
+    var activeTaskId = isLeft ? row.boy_task : row.girl_task;
+
+    var today = todayStr();
+    var currentLogs = (Array.isArray(row.daily_logs) ? row.daily_logs : []).filter(function(item) { return item.date === today; });
+
+    if (activeStudent && activeStart) {
+      var durSec = Math.max(0, Math.floor((Date.now() - Number(activeStart)) / 1000));
+      var tObj = tasks.find(function(x) { return x.id === activeTaskId; }) || tasks[0];
+      currentLogs.push({
+        date: today, name: activeStudent, task: tObj.label.replace(/^[^\u4e00-\u9fa5]+/, "").trim(),
+        out: fmtClock(new Date(Number(activeStart))), in: fmtClock(new Date()), dur: fmtDur(durSec), sec: durSec
+      });
+    }
+
+    var clearPatch = isLeft
+      ? { boy_student: null, boy_start_time: null, boy_task: null, daily_logs: currentLogs, updated_at: new Date().toISOString() }
+      : { girl_student: null, girl_start_time: null, girl_task: null, daily_logs: currentLogs, updated_at: new Date().toISOString() };
+
+    applySideState(side, null, null, null);
+    var res = await sb.from("class_live_state").update(clearPatch).eq("class_name", CLASS_NAME);
+    btn.disabled = false;
+    if (res.error) alert("同步失败，请检查网络：" + res.error.message);
+  }
+}
